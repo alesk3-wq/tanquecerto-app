@@ -111,9 +111,8 @@ verdade, com GPS confirmando presença física no posto (ver seção "Sistema
 de reputação"). Criar múltiplas contas pra fraudar continua possível, mas
 exige abastecer fisicamente em cada uma — mais caro pra quem for tentar do
 que só inventar um CPF válido (checksum é fácil de gerar). A coluna
-`cpf` ainda existe nos bancos (PS2 e VPS) com dados de quem já tinha
-cadastrado antes — não foi apagada nem migrada, só parou de ser coletada;
-avaliar isso é uma decisão separada (dado sensível parado sem uso).
+`users.cpf` foi **apagada dos bancos (PS2 e VPS) em 2026-12-21**, junto com as
+menções na política de privacidade e em `/excluir-conta`.
 
 **Tokens de uso único** (`auth_tokens`, `backend/src/services/tokenService.js`)
 — uma tabela reutilizável pras duas trilhas (`type ENUM('password_reset',
@@ -293,8 +292,8 @@ cada request, depois do `auth`. `AdminRoute.jsx` (frontend) é só cosmético,
 redireciona pra `/mapa` se `!user?.is_admin` — não impede nada sozinho, só
 evita expor a tela pra quem não é admin.
 
-**Nunca aparece `cpf`** nas queries do painel — comentário explícito no
-controller pra não vazar o dado nem pro próprio dono da conta.
+**Nunca devolver dado sensível** (hash de senha, telefone) nas queries do painel —
+comentário explícito no controller.
 
 **Link condicional em Sidebar e BottomNav**: o item "Painel" fica fora do
 array `NAV` compartilhado (`frontend/src/constants/nav.jsx`) — em vez disso,
@@ -686,6 +685,12 @@ direto pra testar, sem precisar montar instância isolada em `127.0.0.1` toda ve
 só tomar cuidado pra não deixar frontend e backend fora de sincronia (rodar
 `npm run build` já publica o dist ao vivo, então terminar as duas pontas antes de
 buildar).
+
+**2026-12-21 — Backup da produção consertado**: o cron `octa-backup` falhava toda
+noite desde a migração de VPS (2026-08-26), sem nenhum dump guardado, porque
+`/var/backups/octa` era do root e `backup-db.sh` não era executável. Corrigido
+(pasta do `alex`, script com `+x` também no git) e testado. Conferir de vez em
+quando: `ssh octa-vps "ls -la /var/backups/octa"`.
 
 ## Deploy
 

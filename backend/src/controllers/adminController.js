@@ -36,8 +36,8 @@ async function dailyCounts(table, where = '') {
   return toDailySeries(rows);
 }
 
-// ATENÇÃO: nenhuma consulta aqui pode devolver `cpf`. É dado sensível que o
-// app inteiro foi feito pra nunca exibir — nem pro próprio dono da conta.
+// ATENÇÃO: nenhuma consulta aqui deve devolver dado sensível do usuário (hash de
+// senha, telefone): o painel é só de métricas e atividade recente.
 async function getMetrics(req, res, next) {
   try {
     const [

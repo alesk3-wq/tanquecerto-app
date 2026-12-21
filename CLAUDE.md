@@ -695,7 +695,10 @@ quando: `ssh octa-vps "ls -la /var/backups/octa"`.
 **2026-12-21 — Sync da ANP na produção consertado**: mesmo tipo de falha. O cron
 `octa-anp-sync` nunca rodou na VPS nova porque o `alex` não podia criar
 `/var/log/octa-anp-sync.log` (última sync dos dados: 2026-08-01). Log criado com
-dono `alex`; próxima rodada em 2027-01-01, 3h. **Numa futura migração de VPS,
+dono `alex`; próxima rodada em 2027-01-01, 3h. Além disso, o **DNS da própria ANP
+falha de forma intermitente** (`ns1.anp.gov.br` responde `208.91.112.55`, IP de
+bloqueio da Fortinet; `ns.embratel.net.br` responde vazio), então o cron da VPS
+tenta até 6 vezes, a cada 30 min. Erro `fetch failed` no log costuma ser isso. **Numa futura migração de VPS,
 conferir dono e permissão das pastas/logs dos crons.**
 
 ## Deploy

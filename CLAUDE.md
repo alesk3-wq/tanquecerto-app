@@ -692,6 +692,12 @@ noite desde a migração de VPS (2026-08-26), sem nenhum dump guardado, porque
 (pasta do `alex`, script com `+x` também no git) e testado. Conferir de vez em
 quando: `ssh octa-vps "ls -la /var/backups/octa"`.
 
+**2026-12-21 — Sync da ANP na produção consertado**: mesmo tipo de falha. O cron
+`octa-anp-sync` nunca rodou na VPS nova porque o `alex` não podia criar
+`/var/log/octa-anp-sync.log` (última sync dos dados: 2026-08-01). Log criado com
+dono `alex`; próxima rodada em 2027-01-01, 3h. **Numa futura migração de VPS,
+conferir dono e permissão das pastas/logs dos crons.**
+
 ## Deploy
 
 **Duas máquinas, não confundir** (descoberto/documentado em 2026-08-09 depois

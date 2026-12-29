@@ -108,6 +108,12 @@
 @media (min-width: 768px) {
   .sheet-panel { animation: sheet-pop 180ms ease-out; }
 }
+/* Bomba de avaliação pendente no mapa */
+@keyframes pump-pulse {
+  from { box-shadow: 0 6px 20px rgba(0,0,0,0.45), 0 0 0 0 rgba(239,68,68,0.6); }
+  to   { box-shadow: 0 6px 20px rgba(0,0,0,0.45), 0 0 0 18px rgba(239,68,68,0); }
+}
+.pump-pulse { animation: pump-pulse 1.8s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .sheet-backdrop, .sheet-panel { animation: none; }
+  .sheet-backdrop, .sheet-panel, .pump-pulse { animation: none; }
 }

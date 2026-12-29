@@ -1,5 +1,6 @@
 const { validationResult } = require('express-validator');
 const db = require('../config/db');
+const { findReviewable } = require('../services/reviewEligibilityService');
 
 // Vocabulário fechado de sintomas de combustível — espelha
 // frontend/src/constants/reportTags.js. Substitui o antigo campo de texto
@@ -15,29 +16,15 @@ async function create(req, res, next) {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
-    const { station_id, type, description, tags } = req.body;
+    const { station_id, refuel_id, type, description, tags } = req.body;
 
     const [station] = await db.query('SELECT id FROM stations WHERE id = ?', [station_id]);
     if (!station.length) return res.status(404).json({ error: 'Posto não encontrado.' });
 
-    // Só pode avaliar quem abasteceu no posto e ainda não avaliou aquele abastecimento:
-    // precisa existir um refuel sem nenhuma avaliação criada depois dele (mesma condição
-    // do lembrete de avaliação pendente). Compara com r.created_at (instante real do
-    // registro), não r.refueled_at (só a data escolhida pelo usuário, sem hora) — senão
-    // dois ciclos abastecer→avaliar no mesmo dia se atropelam. O combustível da avaliação
-    // é o do abastecimento elegível mais recente — definido aqui, não pelo cliente.
-    const [[eligible]] = await db.query(
-      `SELECT r.fuel_type FROM refuels r
-       WHERE r.user_id = ? AND r.station_id = ?
-         AND NOT EXISTS (
-           SELECT 1 FROM reports rep
-           WHERE rep.user_id = r.user_id AND rep.station_id = r.station_id
-             AND rep.created_at >= r.created_at
-         )
-       ORDER BY r.refueled_at DESC, r.created_at DESC
-       LIMIT 1`,
-      [req.user.id, station_id]
-    );
+    // Só pode avaliar quem abasteceu no posto e ainda não avaliou aquele
+    // abastecimento (ver reviewEligibilityService). O combustível da avaliação
+    // vem do abastecimento, não do cliente.
+    const eligible = await findReviewable('fuel', req.user.id, station_id, refuel_id);
     if (!eligible) {
       return res.status(403).json({ error: 'Você precisa registrar um abastecimento neste posto antes de avaliá-lo.' });
     }
@@ -54,8 +41,9 @@ async function create(req, res, next) {
     }
 
     const [result] = await db.query(
-      'INSERT INTO reports (user_id, station_id, type, fuel_type, description) VALUES (?, ?, ?, ?, ?)',
-      [req.user.id, station_id, type, fuel_type, description || null]
+      `INSERT INTO reports (user_id, station_id, type, fuel_type, description, covers_until)
+       SELECT user_id, station_id, ?, fuel_type, ?, created_at FROM refuels WHERE id = ?`,
+      [type, description || null, eligible.id]
     );
 
     // Sintomas só fazem sentido numa avaliação suspect/bad — em qualquer outro

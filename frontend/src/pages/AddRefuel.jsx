@@ -6,11 +6,13 @@ import SuccessOverlay, { OverlayPrimaryButton } from '../components/SuccessOverl
 import Button from '../components/Button';
 import OnboardingTip from '../components/OnboardingTip';
 import ServiceReviewForm from '../components/ServiceReviewForm';
+import PendingReviewList from '../components/PendingReviewList';
 import Icon from '../components/Icon';
 import { FUEL_LABELS } from '../constants/fuels';
 import { REFUEL_CHECK_RADIUS_KM } from '../constants/map';
 import { haversineKm } from '../lib/distance';
 import useOnboardingTip from '../hooks/useOnboardingTip';
+import usePendingReviews from '../hooks/usePendingReviews';
 
 const inputClass =
   'w-full bg-navy-950 border border-navy-600 rounded-[10px] px-3.5 py-[11px] text-slate-100 text-sm ' +
@@ -38,6 +40,11 @@ export default function AddRefuel() {
   const [error, setError]       = useState('');
   // Avaliação de atendimento na tela de sucesso — 'form' | 'sent' | 'skipped'
   const [serviceReviewStep, setServiceReviewStep] = useState('form');
+  // Pendências de abastecimentos anteriores: só depois de concluir este (e de
+  // responder ou pular o atendimento), pra não atrapalhar o preenchimento.
+  const showPending = !!submitted && serviceReviewStep !== 'form';
+  const pendingReviews = usePendingReviews({ enabled: showPending })
+    .filter((p) => p.refuel_id !== submitted?.refuel_id);
   const [form, setForm]         = useState({
     vehicle_id:  '',
     fuel_type:   'gasoline',
@@ -175,7 +182,7 @@ export default function AddRefuel() {
       };
       const { data } = await api.post('/refuels', payload);
       setSubmitted({
-        ...payload, price_per_liter: pricePerLiter, station_name: station?.name,
+        ...payload, refuel_id: data.id, price_per_liter: pricePerLiter, station_name: station?.name,
         trip_consumption: data.trip_consumption,
         average_consumption: data.average_consumption,
         average_samples: data.average_samples,
@@ -228,12 +235,13 @@ export default function AddRefuel() {
 
         {/* Atendimento dá pra julgar na hora, diferente de combustível — mas
             continua opcional: quem pular aqui recebe o mesmo lembrete adiado
-            (unificado com o de combustível em usePendingReviewPrompt). */}
+            (unificado com o de combustível em usePendingReviews). */}
         {serviceReviewStep === 'form' && (
           <div className="mb-6">
             <p className="font-medium text-slate-300 text-sm mb-3">Como foi o atendimento?</p>
             <ServiceReviewForm
               stationId={id}
+              refuelId={submitted.refuel_id}
               onSubmitted={() => setServiceReviewStep('sent')}
               onSkip={() => setServiceReviewStep('skipped')}
             />
@@ -245,9 +253,19 @@ export default function AddRefuel() {
           </div>
         )}
 
+        {pendingReviews.length > 0 && (
+          <div className="mb-6 text-left">
+            <p className="font-bold text-rep-bad text-sm">
+              {pendingReviews.length === 1 ? 'Falta avaliar o posto anterior' : 'Falta avaliar postos anteriores'}
+            </p>
+            <p className="text-xs text-slate-400 mt-0.5 mb-3">Como foi rodar com aquele abastecimento?</p>
+            <PendingReviewList items={pendingReviews} />
+          </div>
+        )}
+
         <div className="flex flex-col gap-3">
           <OverlayPrimaryButton onClick={() => navigate('/')}>
-            Ir para o mapa
+            {pendingReviews.length > 0 ? 'Avaliar depois' : 'Ir para o mapa'}
           </OverlayPrimaryButton>
         </div>
       </SuccessOverlay>

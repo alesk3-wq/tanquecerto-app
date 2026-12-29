@@ -333,7 +333,7 @@ GET  /api/health                 Healthcheck
 POST /api/refuels                 Registrar abastecimento (auth, vehicle_id opcional,
                                    latitude/longitude obrigatórios)
 GET  /api/refuels/mine            Meus abastecimentos, paginado (auth, ?vehicle_id= filtra)
-GET  /api/refuels/pending-review  Abastecimento pendente de avaliação, se houver (auth)
+GET  /api/refuels/pending-reviews Lista de avaliações pendentes, combustível e atendimento (auth)
 GET  /api/stations/:id/refuel-cooldown  Checagem prévia do cooldown de 3h (auth)
 
 POST   /api/vehicles              Cadastrar veículo: brand/model/year/default_fuel_type (auth)
@@ -675,6 +675,24 @@ padrão, voltar do Android fechando o card.
   coletava telefone opcional e nenhum dos dois mencionava — corrigido
   (`privacidade.html` "Última atualização: 10/11/2026"; PLAYSTORE.md seção 7
   ganhou a linha "Número de telefone — opcional").
+
+**2026-12-29 — Card de chegada no posto + avaliações pendentes** (branch
+`card-chegada-e-pendencias`, ainda sem deploy)
+- ⚠️ **Deploy**: rodar `backend/migrations/2026-12-29-covers-until.sql` no banco
+  **antes** de subir o código (o código antigo ignora a coluna; o novo quebra sem ela).
+- **Card de chegada** (`useStationArrival.js` + `ArrivalCard.jsx`): abrir o app (ou
+  voltar pra ele) a até 200m de um posto mostra a reputação e "Vou abastecer" /
+  "Não vou abastecer". Só com GPS novo e preciso, nunca a posição salva. Respondeu,
+  não pergunta de novo no mesmo posto por 3h. Com postos vizinhos, deixa trocar.
+- **Bomba vermelha no mapa** (`PendingReviewPump.jsx`): lista as pendências. Substitui
+  o prompt de tela cheia `PendingReviewPrompt` (apagado). Fica escondida enquanto o
+  card está aberto e não aparece no preenchimento do abastecimento; ao concluir, a
+  tela de sucesso já oferece as pendências anteriores.
+- **Regra de elegibilidade** num lugar só: `reviewEligibilityService.js`. A avaliação
+  guarda `covers_until` (created_at do abastecimento avaliado): dá baixa nele e nos
+  anteriores do mesmo posto, nunca nos mais novos. Antes, com dois abastecimentos no
+  mesmo posto, a avaliação do anterior caía no de hoje. Vale sobre o que está descrito
+  em "Sistema de reputação". Pendência não expira mais em 9 dias.
 
 Também existe uma automação de Instagram em construção (pausada),
 documentada separadamente em `/opt/SERVIDOR.md` — não faz parte deste

@@ -7,10 +7,12 @@ import StationCard from '../components/StationCard';
 import ReputationBadge from '../components/ReputationBadge';
 import ErrorMessage from '../components/ErrorMessage';
 import MapTileLayer from '../components/map/MapTileLayer';
-import PendingReviewPrompt from '../components/PendingReviewPrompt';
+import ArrivalCard from '../components/ArrivalCard';
+import PendingReviewPump from '../components/PendingReviewPump';
 import Button from '../components/Button';
 import Icon from '../components/Icon';
-import usePendingReviewPrompt from '../hooks/usePendingReviewPrompt';
+import usePendingReviews from '../hooks/usePendingReviews';
+import useStationArrival from '../hooks/useStationArrival';
 import { useAuth } from '../contexts/AuthContext';
 import { DEFAULT_CENTER, REFUEL_CHECK_RADIUS_KM } from '../constants/map';
 import { repColor } from '../constants/reputation';
@@ -102,14 +104,15 @@ export default function Home() {
         `${s.name} ${s.brand ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()))
     : stations;
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   function retryLocate() {
     setGpsError(false);
     setGpsRetry((n) => n + 1);
   }
 
-  const pendingReviewPrompt = usePendingReviewPrompt({ user, enabled: !!user });
+  const arrival = useStationArrival({ enabled: !authLoading, user });
+  const pendingReviews = usePendingReviews({ enabled: !!user });
 
   // Posto onde o GPS confirma que o usuário está fisicamente agora — alimenta o
   // botão flutuante "Abastecer" e o botão do popup do marcador. Usa `stations`
@@ -166,7 +169,13 @@ export default function Home() {
 
   return (
     <div className="flex flex-col h-full">
-      {pendingReviewPrompt.step === 'ask' && <PendingReviewPrompt {...pendingReviewPrompt} />}
+      {arrival.stations.length > 0 && (
+        <ArrivalCard
+          stations={arrival.stations}
+          onDismiss={arrival.answer}
+          onRefuel={(station) => { arrival.answer(); navigate(`/stations/${station.id}/refuel`); }}
+        />
+      )}
 
       {/* Map */}
       <div className="flex-1 relative" style={{ minHeight: 0 }}>
@@ -246,8 +255,10 @@ export default function Home() {
             abastecimento). Substitui o antigo prompt de tela cheia "Você
             está abastecendo?" por um sinal ambiente, sem interromper quem
             não está em posto nenhum. */}
-        {user && stationAtLocation && (
-          <div className="absolute right-4 bottom-16 z-[1001]">
+        <div className="absolute right-4 bottom-16 z-[1001] flex flex-col items-end gap-3">
+          {/* Só depois de responder o card de chegada, pra não disputar atenção */}
+          {arrival.stations.length === 0 && <PendingReviewPump items={pendingReviews} />}
+          {user && stationAtLocation && (
             <Button
               variant="neon"
               size="md"
@@ -256,8 +267,8 @@ export default function Home() {
             >
               <span className="inline-flex items-center gap-1.5"><Icon name="combustivel" size={14} />Abastecer</span>
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Bottom panel — bottom sheet flutuante, estilo app de navegação */}

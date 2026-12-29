@@ -15,7 +15,7 @@ const TAB_ROOTS = ['/', '/mapa', '/add-station', '/tanque'];
 
 function getTitle(pathname) {
   if (TITLES[pathname]) return TITLES[pathname];
-  if (pathname.startsWith('/stations/') && pathname.endsWith('/report')) return 'Nova Avaliação';
+  if (pathname.startsWith('/stations/') && (pathname.endsWith('/report') || pathname.endsWith('/service-review'))) return 'Nova Avaliação';
   if (pathname.startsWith('/stations/') && pathname.endsWith('/refuel')) return 'Registrar Abastecimento';
   if (pathname.startsWith('/stations/')) return 'Detalhes do Posto';
   return 'Octa';

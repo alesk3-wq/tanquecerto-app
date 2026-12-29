@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/api';
 import ErrorMessage from '../components/ErrorMessage';
 import SuccessOverlay, { OverlayPrimaryButton, OverlaySecondaryButton } from '../components/SuccessOverlay';
 import Button from '../components/Button';
 import Icon from '../components/Icon';
-import { FUEL_LABELS } from '../constants/fuels';
+import ReviewTarget from '../components/ReviewTarget';
 import { repColor } from '../constants/reputation';
 import { REPORT_TAG_LABELS, REPORT_TAG_ORDER } from '../constants/reportTags';
 
@@ -24,6 +24,8 @@ const TYPE_RESULT = {
 export default function AddReport() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const refuelId = params.get('abastecimento'); // sem ele, o servidor usa o mais recente
   const [type, setType] = useState('');
   const [tags, setTags] = useState([]); // sintomas específicos, só suspect/bad
   const [refuel, setRefuel] = useState(undefined); // undefined = carregando, null = inelegível
@@ -41,10 +43,10 @@ export default function AddReport() {
   }
 
   useEffect(() => {
-    api.get(`/stations/${id}/reviewable-refuel`)
+    api.get(`/stations/${id}/reviewable-refuel`, { params: { refuel_id: refuelId } })
       .then(({ data }) => setRefuel(data))
       .catch(() => setRefuel(null));
-  }, [id]);
+  }, [id, refuelId]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -55,6 +57,7 @@ export default function AddReport() {
       const showTags = type === 'suspect' || type === 'bad';
       await api.post('/reports', {
         station_id: parseInt(id),
+        refuel_id: refuel.id,
         type,
         ...(showTags && tags.length ? { tags } : {}),
       });
@@ -131,24 +134,7 @@ export default function AddReport() {
     <div className="max-w-lg mx-auto p-4 space-y-4">
       <h1 className="text-xl font-bold text-slate-100">Avaliar combustível</h1>
 
-      {/* Abastecimento sendo avaliado (só leitura) */}
-      <div className="bg-navy-800 rounded-2xl border border-navy-600 shadow-lg shadow-black/20 p-4">
-        <p className={'block text-rep-unknown text-[11px] font-semibold uppercase tracking-[0.07em] mb-2'}>
-          Você está avaliando o abastecimento
-        </p>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="font-semibold text-slate-100 truncate">{refuel.station_name}</p>
-            {refuel.station_brand && <p className="text-sm text-slate-500">{refuel.station_brand}</p>}
-          </div>
-          <div className="text-right flex-shrink-0">
-            <p className="text-sm font-semibold text-accent">{FUEL_LABELS[refuel.fuel_type] ?? refuel.fuel_type}</p>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {new Date(refuel.refueled_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}
-            </p>
-          </div>
-        </div>
-      </div>
+      <ReviewTarget refuel={refuel} showFuel />
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <ErrorMessage message={error} />

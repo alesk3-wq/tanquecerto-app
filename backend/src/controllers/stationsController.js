@@ -4,6 +4,7 @@ const { haversineDistance, boundingBox } = require('../utils/distance');
 const { buildStats } = require('../services/reputationService');
 const { computeStationStatus, daysSince, MIN_STATION_FLAGS } = require('../services/stationStatusService');
 const { MIN_HOURS_BETWEEN_REFUELS } = require('./refuelsController');
+const { findReviewable } = require('../services/reviewEligibilityService');
 const { MEASUREMENTS_CTE, MIN_DISTINCT_USERS } = require('../services/consumptionService');
 
 async function create(req, res, next) {
@@ -355,53 +356,19 @@ async function getVehicleStats(req, res, next) {
   }
 }
 
-// Abastecimento elegível para avaliação neste posto (o mais recente sem avaliação depois)
-// — usado na tela de avaliação pra mostrar posto/bandeira/data/combustível reais.
-// Compara com r.created_at (instante real do registro), não r.refueled_at (só a data
-// escolhida pelo usuário, sem hora) — senão dois ciclos abastecer→avaliar no mesmo dia
-// se atropelam.
+// Abastecimento que a tela de avaliação vai mostrar (posto, data, combustível).
+// ?refuel_id= escolhe um específico; sem ele, o mais recente não avaliado.
 async function getReviewableRefuel(req, res, next) {
   try {
-    const [[refuel]] = await db.query(
-      `SELECT r.fuel_type, r.refueled_at, s.name AS station_name, s.brand AS station_brand
-       FROM refuels r
-       JOIN stations s ON s.id = r.station_id
-       WHERE r.user_id = ? AND r.station_id = ?
-         AND NOT EXISTS (
-           SELECT 1 FROM reports rep
-           WHERE rep.user_id = r.user_id AND rep.station_id = r.station_id
-             AND rep.created_at >= r.created_at
-         )
-       ORDER BY r.refueled_at DESC, r.created_at DESC
-       LIMIT 1`,
-      [req.user.id, req.params.id]
-    );
-    res.json(refuel ?? null);
+    res.json(await findReviewable('fuel', req.user.id, req.params.id, req.query.refuel_id));
   } catch (err) {
     next(err);
   }
 }
 
-// Abastecimento elegível pra avaliação de ATENDIMENTO (trilha independente de
-// combustível/getReviewableRefuel — mesmo padrão, contra service_reviews em
-// vez de reports).
 async function getReviewableServiceRefuel(req, res, next) {
   try {
-    const [[refuel]] = await db.query(
-      `SELECT s.name AS station_name, s.brand AS station_brand
-       FROM refuels r
-       JOIN stations s ON s.id = r.station_id
-       WHERE r.user_id = ? AND r.station_id = ?
-         AND NOT EXISTS (
-           SELECT 1 FROM service_reviews sr
-           WHERE sr.user_id = r.user_id AND sr.station_id = r.station_id
-             AND sr.created_at >= r.created_at
-         )
-       ORDER BY r.refueled_at DESC, r.created_at DESC
-       LIMIT 1`,
-      [req.user.id, req.params.id]
-    );
-    res.json(refuel ?? null);
+    res.json(await findReviewable('service', req.user.id, req.params.id, req.query.refuel_id));
   } catch (err) {
     next(err);
   }

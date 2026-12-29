@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS reports (
   fuel_type ENUM('gasoline', 'ethanol', 'diesel', 'gnv') DEFAULT 'gasoline',
   description TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  covers_until TIMESTAMP NULL DEFAULT NULL, -- created_at do abastecimento avaliado
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (station_id) REFERENCES stations(id) ON DELETE CASCADE
 );
@@ -107,6 +108,7 @@ CREATE TABLE IF NOT EXISTS service_reviews (
   sentiment ENUM('good', 'neutral', 'bad') NOT NULL,
   comment TEXT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  covers_until TIMESTAMP NULL DEFAULT NULL, -- created_at do abastecimento avaliado
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (station_id) REFERENCES stations(id) ON DELETE CASCADE
 );

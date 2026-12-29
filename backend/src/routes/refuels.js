@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { body } = require('express-validator');
 const auth = require('../middlewares/auth');
-const { create, myRefuels, pendingReview, update, remove } = require('../controllers/refuelsController');
+const { create, myRefuels, pendingReviews, update, remove } = require('../controllers/refuelsController');
 
 // Compartilhados entre criar e editar
 const dataValidators = [
@@ -34,7 +34,7 @@ router.post(
 );
 
 router.get('/mine', auth, myRefuels);
-router.get('/pending-review', auth, pendingReview);
+router.get('/pending-reviews', auth, pendingReviews);
 
 // Edição: sem station_id/latitude/longitude de propósito — essas provam
 // "você estava no posto agora", o que não se reaplica numa correção depois.

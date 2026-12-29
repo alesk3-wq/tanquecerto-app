@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/api';
 import SuccessOverlay, { OverlayPrimaryButton, OverlaySecondaryButton } from '../components/SuccessOverlay';
 import Button from '../components/Button';
 import Icon from '../components/Icon';
 import ServiceReviewForm from '../components/ServiceReviewForm';
+import ReviewTarget from '../components/ReviewTarget';
 
 // Espelha AddReport.jsx, mas pra trilha de atendimento — alcançada pelo
 // lembrete adiado (ou direto, se o usuário pulou na tela de sucesso do
@@ -12,14 +13,16 @@ import ServiceReviewForm from '../components/ServiceReviewForm';
 export default function AddServiceReview() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const refuelId = params.get('abastecimento'); // sem ele, o servidor usa o mais recente
   const [refuel, setRefuel] = useState(undefined); // undefined = carregando, null = inelegível
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
-    api.get(`/stations/${id}/reviewable-service-refuel`)
+    api.get(`/stations/${id}/reviewable-service-refuel`, { params: { refuel_id: refuelId } })
       .then(({ data }) => setRefuel(data))
       .catch(() => setRefuel(null));
-  }, [id]);
+  }, [id, refuelId]);
 
   if (submitted) {
     return (
@@ -73,16 +76,10 @@ export default function AddServiceReview() {
     <div className="max-w-lg mx-auto p-4 space-y-4">
       <h1 className="text-xl font-bold text-slate-100">Avaliar atendimento</h1>
 
-      <div className="bg-navy-800 rounded-2xl border border-navy-600 shadow-lg shadow-black/20 p-4">
-        <p className="block text-rep-unknown text-[11px] font-semibold uppercase tracking-[0.07em] mb-2">
-          Você está avaliando
-        </p>
-        <p className="font-semibold text-slate-100 truncate">{refuel.station_name}</p>
-        {refuel.station_brand && <p className="text-sm text-slate-500">{refuel.station_brand}</p>}
-      </div>
+      <ReviewTarget refuel={refuel} />
 
       <div className="bg-navy-800 rounded-2xl border border-navy-600 shadow-lg shadow-black/20 p-4">
-        <ServiceReviewForm stationId={id} onSubmitted={() => setSubmitted(true)} />
+        <ServiceReviewForm stationId={id} refuelId={refuel.id} onSubmitted={() => setSubmitted(true)} />
       </div>
 
       <Button type="button" variant="ghost" onClick={() => navigate('/')}>

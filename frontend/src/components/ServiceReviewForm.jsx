@@ -14,7 +14,7 @@ const SENTIMENTS = [
 // adulteração de combustível, não se aplica aqui). Reaproveitado na tela de
 // sucesso do abastecimento (inline) e na tela dedicada alcançada pelo
 // lembrete adiado.
-export default function ServiceReviewForm({ stationId, onSubmitted, onSkip }) {
+export default function ServiceReviewForm({ stationId, refuelId, onSubmitted, onSkip }) {
   const [sentiment, setSentiment] = useState('');
   const [comment, setComment] = useState('');
   const [loading, setLoading] = useState(false);
@@ -27,7 +27,7 @@ export default function ServiceReviewForm({ stationId, onSubmitted, onSkip }) {
     setLoading(true);
     try {
       const { data } = await api.post('/service-reviews', {
-        station_id: stationId, sentiment, comment: comment.trim() || null,
+        station_id: stationId, refuel_id: refuelId ?? null, sentiment, comment: comment.trim() || null,
       });
       onSubmitted?.(data);
     } catch (err) {

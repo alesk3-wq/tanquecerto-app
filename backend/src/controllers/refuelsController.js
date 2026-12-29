@@ -2,6 +2,7 @@ const { validationResult } = require('express-validator');
 const db = require('../config/db');
 const { haversineDistance } = require('../utils/distance');
 const { getLatestTripConsumption, getVehicleAverageConsumption } = require('../services/consumptionService');
+const { listPending } = require('../services/reviewEligibilityService');
 
 // Anti-fraude: intervalo mínimo entre dois abastecimentos do mesmo usuário no mesmo posto
 const MIN_HOURS_BETWEEN_REFUELS = 3;
@@ -132,59 +133,11 @@ async function myRefuels(req, res, next) {
   }
 }
 
-// Une candidatos de combustível (reports) e de atendimento (service_reviews) —
-// trilhas independentes, um mesmo abastecimento pode ter as duas pendentes,
-// uma só, ou nenhuma. Só UM lembrete de cada vez: o mais atrasado dos dois
-// (ORDER BY refueled_at ASC no conjunto unido), marcado com `kind` pro
-// frontend saber pra onde navegar. Compara com r.created_at (instante real do
-// registro), não r.refueled_at (só a data escolhida pelo usuário, sem hora) —
-// mesma correção da elegibilidade de avaliação, senão dois ciclos
-// abastecer→avaliar no mesmo dia se atropelam.
-async function pendingReview(req, res, next) {
+// Lista de avaliações pendentes (combustível e atendimento) — alimenta a bomba
+// flutuante do mapa e o aviso ao concluir um abastecimento.
+async function pendingReviews(req, res, next) {
   try {
-    const [[pending]] = await db.query(
-      `SELECT id, station_id, station_name, fuel_type, refueled_at, kind FROM (
-         SELECT r.id, r.station_id, s.name AS station_name, r.fuel_type, r.refueled_at, 'fuel' AS kind
-         FROM refuels r
-         JOIN stations s ON s.id = r.station_id
-         WHERE r.user_id = ?
-           AND (
-             DATEDIFF(CURDATE(), r.refueled_at) BETWEEN 2 AND 9
-             OR EXISTS (
-               SELECT 1 FROM refuels later
-               WHERE later.user_id = r.user_id
-                 AND (later.refueled_at, later.created_at, later.id) > (r.refueled_at, r.created_at, r.id)
-             )
-           )
-           AND NOT EXISTS (
-             SELECT 1 FROM reports rep
-             WHERE rep.user_id = r.user_id AND rep.station_id = r.station_id
-               AND rep.created_at >= r.created_at
-           )
-         UNION ALL
-         SELECT r.id, r.station_id, s.name AS station_name, r.fuel_type, r.refueled_at, 'service' AS kind
-         FROM refuels r
-         JOIN stations s ON s.id = r.station_id
-         WHERE r.user_id = ?
-           AND (
-             DATEDIFF(CURDATE(), r.refueled_at) BETWEEN 2 AND 9
-             OR EXISTS (
-               SELECT 1 FROM refuels later
-               WHERE later.user_id = r.user_id
-                 AND (later.refueled_at, later.created_at, later.id) > (r.refueled_at, r.created_at, r.id)
-             )
-           )
-           AND NOT EXISTS (
-             SELECT 1 FROM service_reviews sr
-             WHERE sr.user_id = r.user_id AND sr.station_id = r.station_id
-               AND sr.created_at >= r.created_at
-           )
-       ) candidates
-       ORDER BY refueled_at ASC
-       LIMIT 1`,
-      [req.user.id, req.user.id]
-    );
-    res.json(pending ?? null);
+    res.json(await listPending(req.user.id));
   } catch (err) {
     next(err);
   }
@@ -240,4 +193,4 @@ async function remove(req, res, next) {
   }
 }
 
-module.exports = { create, myRefuels, pendingReview, update, remove, MIN_HOURS_BETWEEN_REFUELS };
+module.exports = { create, myRefuels, pendingReviews, update, remove, MIN_HOURS_BETWEEN_REFUELS };

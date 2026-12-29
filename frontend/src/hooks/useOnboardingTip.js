@@ -7,7 +7,7 @@ function getSeen() {
 }
 
 // Dica de onboarding dispensável, vista uma vez pra sempre (por id) — mesmo
-// padrão de localStorage do usePendingReviewPrompt.js, só que sem reset diário.
+// padrão de localStorage dos outros lembretes, só que sem reset.
 export default function useOnboardingTip(tipId) {
   const [seen, setSeen] = useState(() => !!getSeen()[tipId]);
 
